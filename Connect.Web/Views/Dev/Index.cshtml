@@ -1,0 +1,152 @@
+@{
+    ViewData["Title"]   = "Dev Login";
+    ViewData["HideNav"] = true;
+    var users = ViewBag.Users as List<Connect.Web.Services.DevUserDto> ?? [];
+
+    var roleOrder = new Dictionary<string, int> { ["Admin"] = 0, ["Host"] = 1, ["Viewer"] = 2 };
+    var grouped   = users.GroupBy(u => u.Role).OrderBy(g => roleOrder.GetValueOrDefault(g.Key, 99));
+
+    var roleColors = new Dictionary<string, string>
+    {
+        ["Admin"]  = "#f59e0b",
+        ["Host"]   = "#e11d48",
+        ["Viewer"] = "#3b82f6"
+    };
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dev Login — Connect</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background:#0f0f0f; color:#f3f4f6; font-family:system-ui,sans-serif; }
+        .card { background:#1a1a1a; border:1px solid #2a2a2a; border-radius:0.75rem; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start py-12 px-4">
+
+    <div style="max-width:700px;width:100%;">
+
+        {{!-- Header --}}
+        <div class="text-center mb-8">
+            <div style="display:inline-flex;align-items:center;gap:0.5rem;background:#1a1a1a;border:1px solid #f59e0b;border-radius:0.5rem;padding:0.4rem 0.85rem;margin-bottom:1.25rem;">
+                <span style="color:#f59e0b;font-size:0.75rem;font-weight:700;letter-spacing:0.08em;">⚠ DEVELOPMENT MODE</span>
+            </div>
+            <h1 style="font-size:1.75rem;font-weight:700;color:#fff;">Quick Dev Login</h1>
+            <p style="color:#6b7280;margin-top:0.4rem;font-size:0.9rem;">Select any seed user to log in instantly — no OAuth required.</p>
+        </div>
+
+        {{!-- Token top-up tool --}}
+        <div class="card p-4 mb-6">
+            <p style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;margin-bottom:0.75rem;">Token Top-Up Tool</p>
+            <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+                <input id="topup-userId" type="number" placeholder="User ID" min="1"
+                       style="background:#111;border:1px solid #374151;border-radius:0.5rem;padding:0.4rem 0.75rem;color:#fff;width:110px;" />
+                <input id="topup-amount" type="number" placeholder="Amount" value="500" min="1" max="100000"
+                       style="background:#111;border:1px solid #374151;border-radius:0.5rem;padding:0.4rem 0.75rem;color:#fff;width:110px;" />
+                <button onclick="addTokens()"
+                        style="background:#f59e0b;color:#000;font-weight:600;padding:0.4rem 1rem;border-radius:0.5rem;border:none;cursor:pointer;">
+                    + Add Tokens
+                </button>
+                <span id="topup-msg" style="color:#6b7280;font-size:0.85rem;align-self:center;"></span>
+            </div>
+        </div>
+
+        @if (ViewBag.ApiError != null)
+        {
+            <div style="margin-bottom:1.5rem;background:#450a0a;border:1px solid #7f1d1d;color:#fca5a5;padding:1rem;border-radius:0.75rem;font-size:0.875rem;">
+                <strong>⚠ Cannot reach API</strong> — make sure <code>Connect.Api</code> is running on <code>https://localhost:7080</code><br/>
+                <span style="color:#f87171;font-size:0.8rem;">@ViewBag.ApiError</span>
+            </div>
+        }
+
+        {{!-- User cards --}}
+        @foreach (var group in grouped)
+        {
+            var color = roleColors.GetValueOrDefault(group.Key, "#6b7280");
+            <div style="margin-bottom:1.75rem;">
+                <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem;">
+                    <span style="width:0.5rem;height:0.5rem;border-radius:50%;background:@color;display:inline-block;"></span>
+                    <span style="color:@color;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">@group.Key</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0.75rem;">
+                    @foreach (var u in group)
+                    {
+                        <div class="card" style="padding:1rem;position:relative;">
+                            <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.75rem;">
+                                <div style="width:2.25rem;height:2.25rem;border-radius:50%;background:@color;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1rem;flex-shrink:0;">
+                                    @u.DisplayName.Substring(0, 1)
+                                </div>
+                                <div style="min-width:0;">
+                                    <p style="font-weight:600;color:#fff;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@u.DisplayName</p>
+                                    <p style="color:#6b7280;font-size:0.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@u.Email</p>
+                                </div>
+                            </div>
+                            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+                                <span style="background:#111;color:#9ca3af;font-size:0.7rem;padding:0.15rem 0.5rem;border-radius:9999px;">ID: @u.UserId</span>
+                                <span style="background:#111;color:#9ca3af;font-size:0.7rem;padding:0.15rem 0.5rem;border-radius:9999px;">@u.CountryCode</span>
+                            </div>
+                            <button onclick="loginAs(@u.UserId, this)"
+                                    style="width:100%;background:@color;color:@(group.Key == "Admin" ? "#000" : "#fff");font-weight:600;padding:0.4rem;border-radius:0.4rem;border:none;cursor:pointer;font-size:0.85rem;">
+                                Login as @u.DisplayName.Split(' ')[0]
+                            </button>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (!users.Any())
+        {
+            <div class="card p-8 text-center">
+                <p style="color:#f59e0b;font-weight:600;margin-bottom:0.5rem;">No seed users found.</p>
+                <p style="color:#6b7280;font-size:0.875rem;">Run <code style="color:#e11d48;">Database/seed.sql</code> in SSMS first, then restart the API.</p>
+            </div>
+        }
+
+    </div>
+
+    <script>
+        async function loginAs(userId, btn) {
+            const orig = btn.textContent;
+            btn.textContent = 'Logging in…';
+            btn.disabled = true;
+
+            const r = await fetch(`/Dev/LoginAs/${userId}?id=${userId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+            const data = await r.json();
+
+            if (data.success) {
+                window.location.href = data.redirect;
+            } else {
+                alert('Login failed: ' + (data.error ?? 'Unknown error'));
+                btn.textContent = orig;
+                btn.disabled = false;
+            }
+        }
+
+        async function addTokens() {
+            const userId = document.getElementById('topup-userId').value;
+            const amount = document.getElementById('topup-amount').value;
+            const msg    = document.getElementById('topup-msg');
+
+            if (!userId) { msg.textContent = 'Enter a User ID.'; msg.style.color = '#f87171'; return; }
+
+            msg.textContent = 'Adding…'; msg.style.color = '#6b7280';
+
+            const r    = await fetch(`/Dev/AddTokens?userId=${userId}&amount=${amount}`, { method: 'POST' });
+            const data = await r.json();
+
+            if (data.success) {
+                msg.textContent = `✓ +${data.data.credited} tokens → balance: ${data.data.newBalance}`;
+                msg.style.color = '#34d399';
+            } else {
+                msg.textContent = '✗ ' + (data.error ?? 'Error');
+                msg.style.color = '#f87171';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+@model List<Connect.Web.Services.TokenPackageDto>
+@{
+    ViewData["Title"] = "Buy Tokens";
+    var balance = (int)ViewBag.Balance;
+}
+
+<div style="max-width:48rem;margin:0 auto;padding:2rem 1rem;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;">
+        <div>
+            <h1 style="font-size:1.5rem;font-weight:700;">Buy Tokens</h1>
+            <p style="color:#6b7280;font-size:0.875rem;margin-top:0.25rem;">Tokens are used to start and continue live sessions.</p>
+        </div>
+        <div class="badge-token" style="font-size:1rem;padding:0.5rem 1rem;">🪙 @balance</div>
+    </div>
+
+    <div id="error-msg" style="display:none;background:#450a0a;border:1px solid #7f1d1d;color:#fca5a5;padding:0.75rem;border-radius:0.5rem;font-size:0.875rem;margin-bottom:1rem;"></div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:1rem;">
+        @foreach (var pkg in Model)
+        {
+            <div class="card" style="padding:1.5rem;text-align:center;">
+                <div style="font-size:2rem;font-weight:700;color:#fbbf24;margin-bottom:0.25rem;">@pkg.TokenAmount</div>
+                <div style="color:#9ca3af;font-size:0.875rem;margin-bottom:0.25rem;">tokens</div>
+                <div style="font-weight:700;font-size:1.125rem;margin-bottom:1rem;">@pkg.Name</div>
+                <div style="font-size:1.5rem;font-weight:700;margin-bottom:1rem;">R @pkg.PriceZAR.ToString("N2")</div>
+                <button onclick="buyPackage(@pkg.TokenPackageId, this)" class="btn-brand" style="width:100%;">Buy Now</button>
+            </div>
+        }
+    </div>
+
+    <p style="color:#4b5563;font-size:0.75rem;text-align:center;margin-top:2rem;">
+        Payments processed securely by PayFast. Tokens are non-refundable.
+    </p>
+</div>
+
+<!-- Hidden PayFast form (submitted dynamically) -->
+<form id="payfast-form" method="post" style="display:none;"></form>
+
+@section Scripts {
+    <script>
+        async function buyPackage(packageId, btn) {
+            const err = document.getElementById('error-msg');
+            err.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = 'Processing...';
+            const res = await postJson('/Tokens/Buy', { packageId });
+            if (res.success) {
+                // Build and submit PayFast form
+                const form = document.getElementById('payfast-form');
+                form.action = res.payFastUrl;
+                form.innerHTML = '';
+                for (const [k, v] of Object.entries(res.formFields)) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden'; input.name = k; input.value = v;
+                    form.appendChild(input);
+                }
+                form.submit();
+            } else {
+                err.textContent = res.error || 'Purchase failed.';
+                err.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = 'Buy Now';
+            }
+        }
+    </script>
+}

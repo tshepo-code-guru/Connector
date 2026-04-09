@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f0f0f" />
+    <meta name="description" content="Connect — Live video chat with hosts" />
+    <link rel="manifest" href="/manifest.json" />
+    <title>@(ViewData["Title"] != null ? $"{ViewData["Title"]} — Connect" : "Connect")</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { DEFAULT: '#e11d48', dark: '#be123c', light: '#fb7185' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background:#0f0f0f; color:#f3f4f6; font-family:system-ui,sans-serif; }
+        .card { background:#1a1a1a; border:1px solid #2a2a2a; border-radius:0.75rem; }
+        .input { background:#111; border:1px solid #374151; border-radius:0.5rem; padding:0.5rem 0.75rem; color:#fff; width:100%; }
+        .input:focus { outline:none; border-color:#e11d48; }
+        .btn-brand { background:#e11d48; color:#fff; font-weight:600; padding:0.5rem 1.25rem; border-radius:0.5rem; border:none; cursor:pointer; transition:background 0.2s; }
+        .btn-brand:hover { background:#be123c; }
+        .btn-ghost { background:transparent; color:#d1d5db; font-weight:600; padding:0.5rem 1.25rem; border-radius:0.5rem; border:1px solid #4b5563; cursor:pointer; transition:border-color 0.2s; }
+        .btn-ghost:hover { border-color:#9ca3af; }
+        .badge-token { background:#1f2937; color:#fbbf24; font-size:0.75rem; padding:0.2rem 0.5rem; border-radius:9999px; font-weight:600; }
+    </style>
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body class="min-h-screen">
+
+@{
+    var jwt  = Context.Session.GetString("jwt");
+    var role = Context.Session.GetString("role");
+    var name = Context.Session.GetString("displayName");
+}
+
+@if (jwt is not null && !ViewData.ContainsKey("HideNav"))
+{
+    <nav style="background:#0f0f0f;border-bottom:1px solid #1f2937;" class="px-4 py-3 flex items-center justify-between sticky top-0 z-50">
+        <a href="/" style="color:#e11d48;font-size:1.25rem;font-weight:700;text-decoration:none;">Connect</a>
+        <div style="display:flex;align-items:center;gap:1rem;">
+            <a href="/Browse" style="color:#9ca3af;font-size:0.875rem;text-decoration:none;">Browse</a>
+            <a href="/Tokens" style="color:#9ca3af;font-size:0.875rem;text-decoration:none;">Tokens</a>
+            @if (role == "Host" || role == "Admin")
+            {
+                <a href="/Host/Earnings" style="color:#9ca3af;font-size:0.875rem;text-decoration:none;">Earnings</a>
+            }
+            @if (role == "Admin")
+            {
+                <a href="/Admin" style="color:#fbbf24;font-size:0.875rem;text-decoration:none;">Admin</a>
+                <a href="/Admin/GodView" style="color:#a78bfa;font-size:0.875rem;text-decoration:none;">God View</a>
+            }
+            <div class="relative" style="position:relative;">
+                <button onclick="toggleMenu()" style="display:flex;align-items:center;gap:0.5rem;background:none;border:none;color:#d1d5db;cursor:pointer;font-size:0.875rem;">
+                    <div style="width:1.75rem;height:1.75rem;border-radius:9999px;background:#e11d48;display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:700;">
+                        @(name?.Substring(0, 1).ToUpper() ?? "?")
+                    </div>
+                    <span>@name</span>
+                </button>
+                <div id="user-menu" style="display:none;position:absolute;right:0;top:2.5rem;width:11rem;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:0.5rem;z-index:100;">
+                    <a href="/Profile" style="display:block;padding:0.6rem 1rem;font-size:0.875rem;text-decoration:none;color:#d1d5db;">Profile</a>
+                    @if (role == "Viewer")
+                    {
+                        <a href="/Host/Apply" style="display:block;padding:0.6rem 1rem;font-size:0.875rem;text-decoration:none;color:#d1d5db;">Become a Host</a>
+                    }
+                    <form method="post" action="/Auth/Logout">
+                        <button type="submit" style="width:100%;text-align:left;padding:0.6rem 1rem;font-size:0.875rem;color:#f87171;background:none;border:none;cursor:pointer;">Sign Out</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </nav>
+}
+
+<main>@RenderBody()</main>
+
+<script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+    function toggleMenu() {
+        const m = document.getElementById('user-menu');
+        m.style.display = m.style.display === 'none' ? 'block' : 'none';
+    }
+    document.addEventListener('click', e => {
+        const m = document.getElementById('user-menu');
+        if (m && !e.target.closest('[onclick="toggleMenu()"]')) m.style.display = 'none';
+    });
+
+    async function postJson(url, data) {
+        const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
+        return r.json();
+    }
+
+    @if (jwt is not null)
+    {
+        <text>
+        // Presence heartbeat — keeps LastSeenAt fresh so online dots stay correct.
+        // Runs on every page so status updates regardless of which page the user is on.
+        async function sendHeartbeat() {
+            try { await fetch('/Browse/Heartbeat', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' }); } catch {}
+        }
+        sendHeartbeat();                        // fire immediately on page load
+        setInterval(sendHeartbeat, 60000);      // then every 60 s
+        </text>
+    }
+</script>
+
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

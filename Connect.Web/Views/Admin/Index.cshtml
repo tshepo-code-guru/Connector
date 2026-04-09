@@ -1,0 +1,123 @@
+@{
+    ViewData["Title"] = "Admin Panel";
+    var photos      = ViewBag.Photos      as List<Connect.Web.Services.PendingPhotoDto>  ?? [];
+    var hosts       = ViewBag.Hosts       as List<Connect.Web.Services.PendingHostDto>   ?? [];
+    var withdrawals = ViewBag.Withdrawals as List<Connect.Web.Services.WithdrawalDto>    ?? [];
+}
+
+<div style="max-width:72rem;margin:0 auto;padding:2rem 1rem;">
+    <h1 style="font-size:1.5rem;font-weight:700;margin-bottom:0.25rem;">Admin Panel</h1>
+    <p style="color:#6b7280;font-size:0.875rem;margin-bottom:1.5rem;">
+        @photos.Count pending photos · @hosts.Count pending hosts · @withdrawals.Count pending withdrawals
+    </p>
+
+    <div id="msg" style="display:none;padding:0.75rem;border-radius:0.5rem;font-size:0.875rem;margin-bottom:1rem;"></div>
+
+    <!-- Pending photos -->
+    @if (photos.Any())
+    {
+        <section style="margin-bottom:2rem;">
+            <h2 style="font-size:1rem;font-weight:600;margin-bottom:0.75rem;color:#fbbf24;">📷 Pending Photos</h2>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:0.75rem;">
+                @foreach (var p in photos)
+                {
+                    <div class="card" style="padding:0.75rem;text-align:center;">
+                        <img src="@p.ImageUrl" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:0.375rem;margin-bottom:0.5rem;" />
+                        <div style="font-size:0.75rem;color:#9ca3af;margin-bottom:0.5rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">@p.UserDisplayName</div>
+                        @if (p.IsProfilePhoto) { <div style="font-size:0.6875rem;color:#60a5fa;margin-bottom:0.375rem;">Profile photo</div> }
+                        <div style="display:flex;gap:0.375rem;">
+                            <button onclick="adminAction('/Admin/ApprovePhoto', @p.UserPhotoId, this, 'Approved')" class="btn-brand" style="flex:1;font-size:0.75rem;padding:0.3rem 0;">✓</button>
+                            <button onclick="adminAction('/Admin/RejectPhoto', @p.UserPhotoId, this, 'Rejected')" class="btn-ghost" style="flex:1;font-size:0.75rem;padding:0.3rem 0;color:#f87171;">✕</button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    <!-- Pending hosts -->
+    @if (hosts.Any())
+    {
+        <section style="margin-bottom:2rem;">
+            <h2 style="font-size:1rem;font-weight:600;margin-bottom:0.75rem;color:#fbbf24;">🎙️ Pending Host Applications</h2>
+            <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                @foreach (var h in hosts)
+                {
+                    <div class="card" style="padding:1.25rem;">
+                        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;">
+                            <div style="flex:1;">
+                                <div style="font-weight:600;">@h.DisplayName <span style="font-size:0.75rem;color:#6b7280;">(@h.Email)</span></div>
+                                <div style="font-size:0.75rem;color:#6b7280;margin-top:0.25rem;">@h.CountryCode · @h.TokenRatePerMinute tokens/min</div>
+                                @if (!string.IsNullOrEmpty(h.Bio)) { <p style="font-size:0.875rem;color:#9ca3af;margin-top:0.5rem;">@h.Bio</p> }
+                                @if (!string.IsNullOrEmpty(h.IdDocumentUrl))
+                                {
+                                    <a href="@h.IdDocumentUrl" target="_blank" style="font-size:0.75rem;color:#60a5fa;margin-top:0.25rem;display:inline-block;">View ID Document ↗</a>
+                                }
+                            </div>
+                            <div style="display:flex;gap:0.5rem;flex-shrink:0;">
+                                <button onclick="adminAction('/Admin/ApproveHost', @h.UserId, this, 'Approved')" class="btn-brand" style="font-size:0.8125rem;">Approve</button>
+                                <button onclick="adminAction('/Admin/RejectHost', @h.UserId, this, 'Rejected')" class="btn-ghost" style="font-size:0.8125rem;color:#f87171;">Reject</button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    <!-- Pending withdrawals -->
+    @if (withdrawals.Any())
+    {
+        <section>
+            <h2 style="font-size:1rem;font-weight:600;margin-bottom:0.75rem;color:#fbbf24;">💸 Pending Withdrawals</h2>
+            <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                @foreach (var w in withdrawals)
+                {
+                    <div class="card" style="padding:1.25rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+                        <div>
+                            <div style="font-weight:700;">R @w.AmountZAR.ToString("N2")</div>
+                            <div style="font-size:0.75rem;color:#6b7280;">@w.AccountHolder · @w.BankName · @w.CreatedAt.ToString("dd MMM yyyy")</div>
+                        </div>
+                        <div style="display:flex;gap:0.5rem;flex-shrink:0;">
+                            <button onclick="adminAction('/Admin/MarkPaid', @w.WithdrawalRequestId, this, 'Paid')" class="btn-brand" style="font-size:0.8125rem;">Mark Paid</button>
+                            <button onclick="adminAction('/Admin/RejectWithdrawal', @w.WithdrawalRequestId, this, 'Rejected')" class="btn-ghost" style="font-size:0.8125rem;color:#f87171;">Reject</button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    @if (!photos.Any() && !hosts.Any() && !withdrawals.Any())
+    {
+        <div style="text-align:center;padding:4rem 0;color:#4b5563;">
+            <div style="font-size:3rem;">✅</div>
+            <p style="margin-top:0.5rem;">Nothing pending review.</p>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        function showMsg(text, ok) {
+            const el = document.getElementById('msg');
+            el.textContent = text;
+            el.style.background = ok ? '#14532d' : '#450a0a';
+            el.style.color = ok ? '#86efac' : '#fca5a5';
+            el.style.border = `1px solid ${ok ? '#166534' : '#7f1d1d'}`;
+            el.style.display = 'block';
+        }
+
+        async function adminAction(url, id, btn, label) {
+            btn.disabled = true;
+            const res = await postJson(`${url}?id=${id}`, {});
+            if (res.success) {
+                showMsg(`${label} successfully.`, true);
+                btn.closest('.card, div[style*="aspect-ratio"]')?.remove();
+            } else {
+                showMsg(res.error || 'Action failed.', false);
+                btn.disabled = false;
+            }
+        }
+    </script>
+}

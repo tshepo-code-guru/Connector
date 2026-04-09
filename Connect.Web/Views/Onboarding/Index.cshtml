@@ -1,0 +1,53 @@
+@{
+    ViewData["Title"] = "Complete Your Profile";
+    ViewData["HideNav"] = true;
+}
+
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem;">
+    <div class="card" style="width:100%;max-width:28rem;padding:2rem;">
+        <h2 style="font-size:1.5rem;font-weight:700;margin-bottom:0.5rem;">Welcome to Connect</h2>
+        <p style="color:#6b7280;font-size:0.875rem;margin-bottom:1.5rem;">Let's get your profile set up.</p>
+
+        <div id="error-msg" style="display:none;background:#450a0a;border:1px solid #7f1d1d;color:#fca5a5;padding:0.75rem;border-radius:0.5rem;font-size:0.875rem;margin-bottom:1rem;"></div>
+
+        <form id="onboarding-form" style="display:flex;flex-direction:column;gap:1rem;">
+            <div>
+                <label style="font-size:0.875rem;color:#9ca3af;display:block;margin-bottom:0.25rem;">Date of Birth</label>
+                <input id="dob" type="date" class="input" max="@DateTime.UtcNow.AddYears(-18).ToString("yyyy-MM-dd")" required />
+            </div>
+            <div>
+                <label style="font-size:0.875rem;color:#9ca3af;display:block;margin-bottom:0.25rem;">Gender</label>
+                <select id="gender" class="input" required>
+                    <option value="">Select...</option>
+                    <option value="1">Male</option>
+                    <option value="2">Female</option>
+                    <option value="3">Other</option>
+                </select>
+            </div>
+            <label style="display:flex;align-items:flex-start;gap:0.75rem;cursor:pointer;">
+                <input id="age-check" type="checkbox" style="margin-top:0.2rem;accent-color:#e11d48;" required />
+                <span style="font-size:0.875rem;color:#9ca3af;">I confirm that I am 18 years of age or older</span>
+            </label>
+            <button type="submit" class="btn-brand" style="width:100%;">Continue</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('onboarding-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const err = document.getElementById('error-msg');
+            err.style.display = 'none';
+            const dob = document.getElementById('dob').value;
+            const gender = parseInt(document.getElementById('gender').value);
+            const ageVerified = document.getElementById('age-check').checked;
+            if (!dob || !gender || !ageVerified) {
+                err.textContent = 'Please complete all fields.'; err.style.display = 'block'; return;
+            }
+            const res = await postJson('/Onboarding/Complete', { dateOfBirth: dob, gender, ageVerified });
+            if (res.success) window.location.href = res.redirect || '/';
+            else { err.textContent = res.error || 'Error.'; err.style.display = 'block'; }
+        });
+    </script>
+}

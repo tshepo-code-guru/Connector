@@ -1,0 +1,140 @@
+@model Connect.Web.Services.EarningsSummaryDto
+@{
+    ViewData["Title"] = "My Earnings";
+    var withdrawals = ViewBag.Withdrawals as List<Connect.Web.Services.WithdrawalDto> ?? [];
+}
+
+<div style="max-width:56rem;margin:0 auto;padding:2rem 1rem;">
+    <h1 style="font-size:1.5rem;font-weight:700;margin-bottom:1.5rem;">Earnings</h1>
+
+    <div id="msg" style="display:none;padding:0.75rem;border-radius:0.5rem;font-size:0.875rem;margin-bottom:1rem;"></div>
+
+    <!-- Summary cards -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem;">
+        <div class="card" style="padding:1.25rem;text-align:center;">
+            <div style="color:#6b7280;font-size:0.75rem;margin-bottom:0.25rem;">Total Earned</div>
+            <div style="font-size:1.5rem;font-weight:700;color:#fbbf24;">@(Model?.TotalTokensEarned ?? 0) 🪙</div>
+        </div>
+        <div class="card" style="padding:1.25rem;text-align:center;">
+            <div style="color:#6b7280;font-size:0.75rem;margin-bottom:0.25rem;">Unpaid</div>
+            <div style="font-size:1.5rem;font-weight:700;color:#86efac;">@(Model?.UnpaidTokens ?? 0) 🪙</div>
+        </div>
+        <div class="card" style="padding:1.25rem;text-align:center;">
+            <div style="color:#6b7280;font-size:0.75rem;margin-bottom:0.25rem;">Paid Out</div>
+            <div style="font-size:1.5rem;font-weight:700;">@(Model?.PaidTokens ?? 0) 🪙</div>
+        </div>
+    </div>
+
+    <!-- Request withdrawal -->
+    <div class="card" style="padding:1.5rem;margin-bottom:1.5rem;">
+        <h2 style="font-size:1rem;font-weight:600;margin-bottom:1rem;">Request Withdrawal</h2>
+        <form id="withdraw-form" style="display:grid;gap:0.75rem;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+                <div>
+                    <label style="font-size:0.8125rem;color:#9ca3af;display:block;margin-bottom:0.25rem;">Bank</label>
+                    <input id="bank-name" class="input" placeholder="e.g. FNB" />
+                </div>
+                <div>
+                    <label style="font-size:0.8125rem;color:#9ca3af;display:block;margin-bottom:0.25rem;">Account Holder</label>
+                    <input id="account-holder" class="input" placeholder="Full name" />
+                </div>
+                <div>
+                    <label style="font-size:0.8125rem;color:#9ca3af;display:block;margin-bottom:0.25rem;">Account Number</label>
+                    <input id="account-number" class="input" placeholder="e.g. 62012345678" />
+                </div>
+                <div>
+                    <label style="font-size:0.8125rem;color:#9ca3af;display:block;margin-bottom:0.25rem;">Branch Code</label>
+                    <input id="branch-code" class="input" placeholder="e.g. 250655" />
+                </div>
+            </div>
+            <div>
+                <label style="font-size:0.8125rem;color:#9ca3af;display:block;margin-bottom:0.25rem;">Amount (ZAR)</label>
+                <input id="amount" type="number" step="0.01" min="50" class="input" placeholder="Minimum R50" />
+            </div>
+            <button type="submit" class="btn-brand" style="justify-self:start;padding:0.5rem 1.5rem;">Submit Request</button>
+        </form>
+    </div>
+
+    <!-- Withdrawal history -->
+    @if (withdrawals.Any())
+    {
+        <div class="card" style="padding:1.5rem;margin-bottom:1.5rem;">
+            <h2 style="font-size:1rem;font-weight:600;margin-bottom:1rem;">Withdrawal History</h2>
+            @foreach (var w in withdrawals)
+            {
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:0.75rem 0;border-bottom:1px solid #2a2a2a;">
+                    <div>
+                        <div style="font-weight:600;">R @w.AmountZAR.ToString("N2")</div>
+                        <div style="font-size:0.75rem;color:#6b7280;">@w.BankName • @w.CreatedAt.ToString("dd MMM yyyy")</div>
+                    </div>
+                    <span style="font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:9999px;
+                        background:@(w.Status == "Paid" ? "#14532d" : w.Status == "Rejected" ? "#450a0a" : "#1f2937");
+                        color:@(w.Status == "Paid" ? "#86efac" : w.Status == "Rejected" ? "#fca5a5" : "#fbbf24");">
+                        @w.Status
+                    </span>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Recent earnings -->
+    @if (Model?.RecentEarnings?.Any() == true)
+    {
+        <div class="card" style="padding:1.5rem;">
+            <h2 style="font-size:1rem;font-weight:600;margin-bottom:1rem;">Recent Sessions</h2>
+            @foreach (var e in Model.RecentEarnings)
+            {
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid #2a2a2a;">
+                    <div style="font-size:0.875rem;color:#9ca3af;">Session #@e.SessionId • @e.CreatedAt.ToString("dd MMM")</div>
+                    <div>
+                        <span style="font-weight:600;color:#fbbf24;">+@e.TokensEarned 🪙</span>
+                        <span style="font-size:0.75rem;color:#4b5563;margin-left:0.5rem;">(@e.EarningRulePct% share)</span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        let savedAccountId = null;
+
+        document.getElementById('withdraw-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const msg = document.getElementById('msg');
+            msg.style.display = 'none';
+
+            // First add bank account, then request withdrawal
+            const bankRes = await postJson('/Host/AddBankAccount', {
+                bankName: document.getElementById('bank-name').value,
+                accountHolder: document.getElementById('account-holder').value,
+                accountNumber: document.getElementById('account-number').value,
+                branchCode: document.getElementById('branch-code').value,
+                isDefault: true
+            });
+
+            if (!bankRes.success) {
+                msg.textContent = bankRes.error || 'Failed to save bank account.';
+                msg.style.background = '#450a0a'; msg.style.color = '#fca5a5';
+                msg.style.display = 'block'; return;
+            }
+
+            const withdrawRes = await postJson('/Host/RequestWithdrawal', {
+                hostBankAccountId: bankRes.hostBankAccountId,
+                amountZAR: parseFloat(document.getElementById('amount').value)
+            });
+
+            if (withdrawRes.success) {
+                msg.textContent = 'Withdrawal request submitted. An admin will process it shortly.';
+                msg.style.background = '#14532d'; msg.style.color = '#86efac';
+                msg.style.display = 'block';
+                setTimeout(() => location.reload(), 2000);
+            } else {
+                msg.textContent = withdrawRes.error || 'Request failed.';
+                msg.style.background = '#450a0a'; msg.style.color = '#fca5a5';
+                msg.style.display = 'block';
+            }
+        });
+    </script>
+}

@@ -1,0 +1,138 @@
+@model Connect.Web.Services.ProfileDto
+@{
+    ViewData["Title"] = "My Profile";
+    var photos = ViewBag.Photos as List<Connect.Web.Services.PhotoDto> ?? [];
+}
+
+<div style="max-width:48rem;margin:0 auto;padding:2rem 1rem;">
+    <h1 style="font-size:1.5rem;font-weight:700;margin-bottom:1.5rem;">My Profile</h1>
+
+    <div id="msg" style="display:none;padding:0.75rem;border-radius:0.5rem;font-size:0.875rem;margin-bottom:1rem;"></div>
+
+    <!-- Info card -->
+    <div class="card" style="padding:1.5rem;margin-bottom:1rem;">
+        <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem;">
+            <div style="width:4rem;height:4rem;border-radius:9999px;background:#374151;flex-shrink:0;overflow:hidden;">
+                @{
+                    var profile = photos.FirstOrDefault(p => p.IsProfilePhoto && p.IsApproved);
+                }
+                @if (profile is not null)
+                {
+                    <img src="@profile.ImageUrl" style="width:100%;height:100%;object-fit:cover;" />
+                }
+                else
+                {
+                    <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:700;color:#9ca3af;">
+                        @Model?.DisplayName.Substring(0, 1).ToUpper()
+                    </div>
+                }
+            </div>
+            <div>
+                <div style="font-size:1.125rem;font-weight:700;">@Model?.DisplayName</div>
+                <div style="font-size:0.875rem;color:#6b7280;">@Model?.Email</div>
+                <div style="font-size:0.75rem;margin-top:0.25rem;">
+                    <span style="background:#1f2937;color:#60a5fa;padding:0.15rem 0.5rem;border-radius:9999px;">@Model?.Role</span>
+                    @if (Model?.Role == "Host")
+                    {
+                        if (Model.IsHostApproved)
+                        {
+                            <span style="background:#14532d;color:#86efac;padding:0.15rem 0.5rem;border-radius:9999px;margin-left:0.25rem;">Approved</span>
+                        }
+                        else
+                        {
+                            <span style="background:#78350f;color:#fcd34d;padding:0.15rem 0.5rem;border-radius:9999px;margin-left:0.25rem;">Pending Review</span>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+        @if (Model?.Role == "Host")
+        {
+            <div style="font-size:0.875rem;color:#9ca3af;">
+                @if (!string.IsNullOrEmpty(Model.Bio)) { <p style="margin-bottom:0.5rem;">@Model.Bio</p> }
+                <span class="badge-token">@Model.TokenRatePerMinute tokens/min</span>
+            </div>
+        }
+    </div>
+
+    <!-- Photos -->
+    <div class="card" style="padding:1.5rem;margin-bottom:1rem;">
+        <h2 style="font-size:1rem;font-weight:600;margin-bottom:1rem;">Photos <span style="color:#6b7280;font-size:0.75rem;">(@photos.Count/6)</span></h2>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;margin-bottom:1rem;">
+            @foreach (var photo in photos)
+            {
+                <div style="position:relative;aspect-ratio:1;border-radius:0.5rem;overflow:hidden;background:#1f2937;">
+                    <img src="@photo.ImageUrl" style="width:100%;height:100%;object-fit:cover;" />
+                    @if (!photo.IsApproved)
+                    {
+                        <div style="position:absolute;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:#fcd34d;">Pending</div>
+                    }
+                    @if (photo.IsProfilePhoto)
+                    {
+                        <div style="position:absolute;top:0.25rem;left:0.25rem;background:#e11d48;border-radius:9999px;width:0.5rem;height:0.5rem;"></div>
+                    }
+                    <button onclick="deletePhoto(@photo.UserPhotoId)" style="position:absolute;top:0.25rem;right:0.25rem;background:rgba(0,0,0,0.7);border:none;color:#fff;border-radius:9999px;width:1.5rem;height:1.5rem;cursor:pointer;font-size:0.75rem;">✕</button>
+                </div>
+            }
+        </div>
+        @if (photos.Count < 6)
+        {
+            <label style="display:inline-block;cursor:pointer;">
+                <span class="btn-ghost" style="font-size:0.875rem;">+ Add Photo</span>
+                <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="uploadPhoto(this)" />
+            </label>
+        }
+    </div>
+
+    <!-- ID document (hosts only) -->
+    @if (Model?.Role == "Host" && !Model.IsHostApproved)
+    {
+        <div class="card" style="padding:1.5rem;">
+            <h2 style="font-size:1rem;font-weight:600;margin-bottom:0.5rem;">ID Verification</h2>
+            <p style="font-size:0.875rem;color:#6b7280;margin-bottom:1rem;">Upload a government-issued ID to complete host verification.</p>
+            <label style="cursor:pointer;">
+                <span class="btn-ghost" style="font-size:0.875rem;">Upload ID Document</span>
+                <input type="file" accept="image/jpeg,image/png,application/pdf" style="display:none;" onchange="uploadId(this)" />
+            </label>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        function showMsg(text, ok) {
+            const el = document.getElementById('msg');
+            el.textContent = text;
+            el.style.background = ok ? '#14532d' : '#450a0a';
+            el.style.color = ok ? '#86efac' : '#fca5a5';
+            el.style.border = ok ? '1px solid #166534' : '1px solid #7f1d1d';
+            el.style.display = 'block';
+            setTimeout(() => el.style.display = 'none', 3000);
+        }
+
+        async function uploadPhoto(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const form = new FormData();
+            form.append('file', file);
+            const r = await fetch('/Profile/UploadPhoto', { method:'POST', body:form });
+            r.ok ? (showMsg('Photo uploaded — pending approval.', true), setTimeout(() => location.reload(), 1500))
+                 : showMsg('Upload failed.', false);
+        }
+
+        async function uploadId(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const form = new FormData();
+            form.append('file', file);
+            const r = await fetch('/Onboarding/UploadId', { method:'POST', body:form });
+            r.ok ? showMsg('ID document submitted.', true) : showMsg('Upload failed.', false);
+        }
+
+        async function deletePhoto(id) {
+            if (!confirm('Delete this photo?')) return;
+            const r = await fetch(`/Profile/DeletePhoto/${id}`, { method:'DELETE' });
+            r.ok ? location.reload() : showMsg('Failed to delete.', false);
+        }
+    </script>
+}

@@ -1,0 +1,272 @@
+@{
+    ViewData["Title"] = "God View";
+    var summary  = ViewBag.Summary  as Connect.Web.Services.AnalyticsSummaryDto;
+    var byRegion = ViewBag.ByRegion as List<Connect.Web.Services.RegionStatDto>  ?? [];
+    var overTime = ViewBag.OverTime as List<Connect.Web.Services.SessionOverTimeDto> ?? [];
+    var topHosts = ViewBag.TopHosts as List<Connect.Web.Services.TopHostDto>     ?? [];
+    int days     = (int)(ViewBag.Days ?? 30);
+}
+
+@section Head {
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        #map { height: 420px; border-radius: 0.75rem; }
+        .leaflet-container { background: #111 !important; }
+    </style>
+}
+
+<div class="p-6 max-w-7xl mx-auto space-y-8">
+
+    {{!-- Header --}}
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-white">God View</h1>
+            <p class="text-gray-400 text-sm mt-1">Platform-wide analytics</p>
+        </div>
+        <a href="/Admin" class="btn-ghost text-sm">← Back to Admin</a>
+    </div>
+
+    {{!-- Summary stat cards --}}
+    @if (summary is not null)
+    {
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="card p-4">
+                <p class="text-gray-400 text-xs uppercase tracking-wider">Total Users</p>
+                <p class="text-3xl font-bold text-white mt-1">@summary.TotalUsers.ToString("N0")</p>
+                <p class="text-gray-500 text-xs mt-1">@summary.TotalHosts.ToString("N0") hosts</p>
+            </div>
+            <div class="card p-4">
+                <p class="text-gray-400 text-xs uppercase tracking-wider">Sessions</p>
+                <p class="text-3xl font-bold text-white mt-1">@summary.TotalSessions.ToString("N0")</p>
+                <p class="text-gray-500 text-xs mt-1">@summary.ActiveSessions active now</p>
+            </div>
+            <div class="card p-4">
+                <p class="text-gray-400 text-xs uppercase tracking-wider">Sessions (30d)</p>
+                <p class="text-3xl font-bold text-white mt-1">@summary.SessionsMonth.ToString("N0")</p>
+                <p class="text-gray-500 text-xs mt-1">Today: @summary.SessionsToday  |  Week: @summary.SessionsWeek</p>
+            </div>
+            <div class="card p-4">
+                <p class="text-gray-400 text-xs uppercase tracking-wider">Tokens Spent (30d)</p>
+                <p class="text-3xl font-bold text-yellow-400 mt-1">@summary.TokensSpentMonth.ToString("N0")</p>
+                <p class="text-gray-500 text-xs mt-1">All time: @summary.TokensSpentTotal.ToString("N0")</p>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="card p-4">
+                <p class="text-gray-400 text-xs uppercase tracking-wider">Total Withdrawn (ZAR)</p>
+                <p class="text-3xl font-bold text-green-400 mt-1">R @summary.TotalWithdrawnZar.ToString("N2")</p>
+            </div>
+        </div>
+    }
+
+    {{!-- Map --}}
+    <div class="card p-4">
+        <h2 class="text-white font-semibold mb-4">Usage by Region</h2>
+        <div id="map"></div>
+    </div>
+
+    {{!-- Sessions over time + top hosts --}}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        {{!-- Time-series chart --}}
+        <div class="card p-4">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-white font-semibold">Sessions Over Time</h2>
+                <div class="flex gap-2">
+                    @foreach (var d in new[] { 7, 14, 30, 90 })
+                    {
+                        <a href="/Admin/GodView?days=@d"
+                           class="text-xs px-2 py-1 rounded @(days == d ? "bg-brand text-white" : "text-gray-400 hover:text-white")">
+                            @d&#8202;d
+                        </a>
+                    }
+                </div>
+            </div>
+            <canvas id="sessionsChart" height="200"></canvas>
+        </div>
+
+        {{!-- Top hosts table --}}
+        <div class="card p-4">
+            <h2 class="text-white font-semibold mb-4">Top 10 Hosts</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-gray-500 text-xs uppercase">
+                            <th class="text-left pb-2">#</th>
+                            <th class="text-left pb-2">Host</th>
+                            <th class="text-left pb-2">Country</th>
+                            <th class="text-right pb-2">Sessions</th>
+                            <th class="text-right pb-2">Tokens</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < topHosts.Count; i++)
+                        {
+                            var h = topHosts[i];
+                            <tr class="border-t border-gray-800">
+                                <td class="py-2 text-gray-500">@(i + 1)</td>
+                                <td class="py-2 text-white">@h.DisplayName</td>
+                                <td class="py-2 text-gray-400">@h.CountryCode</td>
+                                <td class="py-2 text-right text-white">@h.SessionCount.ToString("N0")</td>
+                                <td class="py-2 text-right text-yellow-400">@h.TokensEarned.ToString("N0")</td>
+                            </tr>
+                        }
+                        @if (!topHosts.Any())
+                        {
+                            <tr><td colspan="5" class="py-4 text-center text-gray-500">No data yet</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {{!-- Region breakdown table --}}
+    <div class="card p-4">
+        <h2 class="text-white font-semibold mb-4">Country Breakdown</h2>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-gray-500 text-xs uppercase">
+                        <th class="text-left pb-2">Country</th>
+                        <th class="text-right pb-2">Users</th>
+                        <th class="text-right pb-2">Sessions</th>
+                        <th class="text-right pb-2">Tokens Spent</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in byRegion)
+                    {
+                        <tr class="border-t border-gray-800">
+                            <td class="py-2 font-mono text-white">@r.CountryCode</td>
+                            <td class="py-2 text-right text-gray-300">@r.UserCount.ToString("N0")</td>
+                            <td class="py-2 text-right text-gray-300">@r.SessionCount.ToString("N0")</td>
+                            <td class="py-2 text-right text-yellow-400">@r.TokensSpent.ToString("N0")</td>
+                        </tr>
+                    }
+                    @if (!byRegion.Any())
+                    {
+                        <tr><td colspan="4" class="py-4 text-center text-gray-500">No data yet</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+<script>
+// ── Map ─────────────────────────────────────────────────────────────────────
+const regionData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(byRegion));
+
+const map = L.map('map', {
+    center: [10, 20],
+    zoom: 2,
+    minZoom: 1,
+    zoomControl: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap contributors © CARTO',
+    subdomains: 'abcd',
+    maxZoom: 18
+}).addTo(map);
+
+// Country code → approximate lat/lng lookup (ISO 3166-1 alpha-2 centroids)
+const centroids = {
+    "AF":[33.93,67.71],"AL":[41.15,20.17],"DZ":[28.03,1.66],"AO":[-11.20,17.87],
+    "AR":[-38.41,-63.62],"AU":[-25.27,133.78],"AT":[47.52,14.55],"AZ":[40.14,47.58],
+    "BD":[23.68,90.36],"BE":[50.50,4.47],"BF":[12.36,-1.56],"BI":[-3.37,29.92],
+    "BJ":[9.31,2.32],"BN":[4.53,114.73],"BO":[-16.29,-63.59],"BR":[-14.24,-51.93],
+    "BT":[27.51,90.43],"BW":[-22.33,24.68],"BY":[53.71,27.95],"CA":[56.13,-106.35],
+    "CD":[-4.04,21.76],"CF":[6.61,20.94],"CG":[-0.23,15.83],"CH":[46.82,8.23],
+    "CI":[7.54,-5.55],"CL":[-35.68,-71.54],"CM":[3.85,11.50],"CN":[35.86,104.20],
+    "CO":[4.57,-74.30],"CR":[9.75,-83.75],"CU":[21.52,-77.78],"CV":[16.54,-23.04],
+    "CY":[35.13,33.43],"CZ":[49.82,15.47],"DE":[51.17,10.45],"DJ":[11.83,42.59],
+    "DK":[56.26,9.50],"DO":[18.74,-70.16],"DZ":[28.03,1.66],"EC":[-1.83,-78.18],
+    "EE":[58.60,25.01],"EG":[26.82,30.80],"ER":[15.18,39.78],"ES":[40.46,-3.75],
+    "ET":[9.15,40.49],"FI":[61.92,25.75],"FJ":[-16.58,179.41],"FR":[46.23,2.21],
+    "GA":[-0.80,11.61],"GB":[55.38,-3.44],"GE":[42.32,43.36],"GH":[7.95,-1.02],
+    "GM":[13.44,-15.31],"GN":[9.95,-11.61],"GQ":[1.65,10.27],"GR":[39.07,21.82],
+    "GT":[15.78,-90.23],"GW":[11.80,-15.18],"GY":[4.86,-58.93],"HN":[15.20,-86.24],
+    "HR":[45.10,15.20],"HT":[18.97,-72.29],"HU":[47.16,19.50],"ID":[-0.79,113.92],
+    "IE":[53.41,-8.24],"IL":[31.05,34.85],"IN":[20.59,78.96],"IQ":[33.22,43.68],
+    "IR":[32.43,53.69],"IS":[64.96,-19.02],"IT":[41.87,12.57],"JM":[18.11,-77.30],
+    "JO":[30.59,36.24],"JP":[36.20,138.25],"KE":[-0.02,37.91],"KG":[41.20,74.77],
+    "KH":[12.57,104.99],"KI":[-3.37,-168.73],"KM":[-11.88,43.87],"KP":[40.34,127.51],
+    "KR":[35.91,127.77],"KW":[29.31,47.48],"KZ":[48.02,66.92],"LA":[19.86,102.50],
+    "LB":[33.85,35.86],"LI":[47.17,9.56],"LK":[7.87,80.77],"LR":[6.43,-9.43],
+    "LS":[-29.61,28.23],"LT":[55.17,23.88],"LU":[49.82,6.13],"LV":[56.88,24.60],
+    "LY":[26.34,17.23],"MA":[31.79,-7.09],"MD":[47.41,28.37],"MG":[-18.77,46.87],
+    "MK":[41.61,21.75],"ML":[17.57,-3.99],"MM":[16.87,96.41],"MN":[46.86,103.85],
+    "MR":[21.01,-10.94],"MT":[35.94,14.37],"MU":[-20.35,57.55],"MV":[3.20,73.22],
+    "MW":[-13.25,34.30],"MX":[23.63,-102.55],"MY":[4.21,101.98],"MZ":[-18.67,35.53],
+    "NA":[-22.96,18.49],"NE":[17.61,8.08],"NG":[9.08,8.68],"NI":[12.87,-85.21],
+    "NL":[52.13,5.29],"NO":[60.47,8.47],"NP":[28.39,84.12],"NZ":[-40.90,174.89],
+    "OM":[21.51,55.92],"PA":[8.54,-80.78],"PE":[-9.19,-75.02],"PG":[-6.31,143.96],
+    "PH":[12.88,121.77],"PK":[30.37,69.35],"PL":[51.92,19.15],"PT":[39.40,-8.22],
+    "PW":[7.51,134.58],"PY":[-23.44,-58.44],"QA":[25.35,51.18],"RO":[45.94,24.97],
+    "RS":[44.02,21.01],"RU":[61.52,105.32],"RW":[-1.94,29.87],"SA":[23.89,45.08],
+    "SB":[-9.65,160.16],"SC":[-4.68,55.49],"SD":[12.86,30.22],"SE":[60.13,18.64],
+    "SG":[1.35,103.82],"SI":[46.15,14.99],"SK":[48.67,19.70],"SL":[8.46,-11.78],
+    "SM":[43.94,12.46],"SN":[14.50,-14.45],"SO":[5.15,46.20],"SR":[3.92,-56.03],
+    "SS":[6.88,31.31],"ST":[0.19,6.61],"SV":[13.79,-88.90],"SY":[34.80,38.99],
+    "SZ":[-26.52,31.47],"TD":[15.45,18.73],"TG":[8.62,0.82],"TH":[15.87,100.99],
+    "TJ":[38.86,71.28],"TL":[-8.87,125.73],"TM":[38.97,59.56],"TN":[33.89,9.54],
+    "TO":[-21.18,-175.20],"TR":[38.96,35.24],"TT":[10.69,-61.22],"TV":[-7.11,177.65],
+    "TZ":[-6.37,34.89],"UA":[48.38,31.17],"UG":[1.37,32.29],"US":[37.09,-95.71],
+    "UY":[-32.52,-55.77],"UZ":[41.38,64.59],"VC":[12.98,-61.29],"VE":[6.42,-66.59],
+    "VN":[14.06,108.28],"VU":[-15.38,166.96],"WS":[-13.76,-172.10],"YE":[15.55,48.52],
+    "ZA":[-30.56,22.94],"ZM":[-13.13,27.85],"ZW":[-19.02,29.15]
+};
+
+const maxSessions = Math.max(1, ...regionData.map(r => r.sessionCount));
+
+regionData.forEach(r => {
+    const ll = centroids[r.countryCode];
+    if (!ll) return;
+    const radius = 6 + (r.sessionCount / maxSessions) * 28;
+    const opacity = 0.3 + (r.sessionCount / maxSessions) * 0.65;
+    L.circleMarker(ll, {
+        radius,
+        fillColor: '#e11d48',
+        color: '#fff',
+        weight: 1,
+        fillOpacity: opacity,
+        opacity: 0.8
+    }).addTo(map)
+      .bindPopup(`<b>${r.countryCode}</b><br>Users: ${r.userCount.toLocaleString()}<br>Sessions: ${r.sessionCount.toLocaleString()}<br>Tokens: ${r.tokensSpent.toLocaleString()}`);
+});
+
+// ── Sessions over time chart ──────────────────────────────────────────────
+const timeData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(overTime));
+
+new Chart(document.getElementById('sessionsChart'), {
+    type: 'line',
+    data: {
+        labels: timeData.map(d => d.date),
+        datasets: [{
+            label: 'Sessions',
+            data: timeData.map(d => d.count),
+            borderColor: '#e11d48',
+            backgroundColor: 'rgba(225,29,72,0.12)',
+            tension: 0.3,
+            fill: true,
+            pointRadius: 3,
+            pointBackgroundColor: '#e11d48'
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { ticks: { color: '#6b7280', maxTicksLimit: 10 }, grid: { color: '#1f2937' } },
+            y: { ticks: { color: '#6b7280' }, grid: { color: '#1f2937' }, beginAtZero: true }
+        }
+    }
+});
+</script>
+}
