@@ -18,20 +18,45 @@ public class EarningsService(ConnectDbContext db) : IEarningsService
             .OrderByDescending(e => e.CreatedAt)
             .ToListAsync(ct);
 
+        var tips = await db.Tips
+            .Where(t => t.HostId == hostUserId)
+            .OrderByDescending(t => t.TippedAt)
+            .ToListAsync(ct);
+
+        var tipTokensTotal  = tips.Sum(t => t.HostTokensEarned);
+        var tipTokensUnpaid = tips.Where(t => !t.IsPaid).Sum(t => t.HostTokensEarned);
+        var tipTokensPaid   = tips.Where(t => t.IsPaid).Sum(t => t.HostTokensEarned);
+
+        // Combine session earnings + tip earnings as a unified recent list
+        var recentEarnings = earnings.Select(e => new HostEarningDto
+        {
+            HostEarningId  = e.HostEarningId,
+            SessionId      = e.SessionId,
+            TokensEarned   = e.TokensEarned,
+            EarningRulePct = e.EarningRulePctSnapshot,
+            IsPaid         = e.IsPaid,
+            CreatedAt      = e.CreatedAt,
+            Source         = "Session"
+        })
+        .Concat(tips.Select(t => new HostEarningDto
+        {
+            HostEarningId  = t.TipId,
+            SessionId      = t.SessionId,
+            TokensEarned   = t.HostTokensEarned,
+            EarningRulePct = 0,
+            IsPaid         = t.IsPaid,
+            CreatedAt      = t.TippedAt,
+            Source         = "Tip"
+        }))
+        .OrderByDescending(e => e.CreatedAt)
+        .Take(20);
+
         return new EarningsSummaryDto
         {
-            TotalTokensEarned = earnings.Sum(e => e.TokensEarned),
-            UnpaidTokens      = earnings.Where(e => !e.IsPaid).Sum(e => e.TokensEarned),
-            PaidTokens        = earnings.Where(e => e.IsPaid).Sum(e => e.TokensEarned),
-            RecentEarnings    = earnings.Take(20).Select(e => new HostEarningDto
-            {
-                HostEarningId  = e.HostEarningId,
-                SessionId      = e.SessionId,
-                TokensEarned   = e.TokensEarned,
-                EarningRulePct = e.EarningRulePctSnapshot,
-                IsPaid         = e.IsPaid,
-                CreatedAt      = e.CreatedAt
-            })
+            TotalTokensEarned = earnings.Sum(e => e.TokensEarned) + tipTokensTotal,
+            UnpaidTokens      = earnings.Where(e => !e.IsPaid).Sum(e => e.TokensEarned) + tipTokensUnpaid,
+            PaidTokens        = earnings.Where(e => e.IsPaid).Sum(e => e.TokensEarned) + tipTokensPaid,
+            RecentEarnings    = recentEarnings
         };
     }
 
@@ -173,16 +198,24 @@ public class EarningsService(ConnectDbContext db) : IEarningsService
         withdrawal.ReviewedAt       = DateTime.UtcNow;
         withdrawal.PaidAt           = DateTime.UtcNow;
 
-        // Mark all unpaid earnings for this host as paid via this withdrawal
+        // Mark all unpaid session earnings as paid
         var unpaidEarnings = await db.HostEarnings
             .Where(e => e.HostUserId == withdrawal.HostUserId && !e.IsPaid)
             .ToListAsync(ct);
 
         foreach (var earning in unpaidEarnings)
         {
-            earning.IsPaid               = true;
-            earning.PaidViaWithdrawalId  = withdrawalRequestId;
+            earning.IsPaid              = true;
+            earning.PaidViaWithdrawalId = withdrawalRequestId;
         }
+
+        // Mark all unpaid tips as paid
+        var unpaidTips = await db.Tips
+            .Where(t => t.HostId == withdrawal.HostUserId && !t.IsPaid)
+            .ToListAsync(ct);
+
+        foreach (var tip in unpaidTips)
+            tip.IsPaid = true;
 
         await db.SaveChangesAsync(ct);
     }

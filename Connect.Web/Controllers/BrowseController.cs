@@ -24,7 +24,7 @@ public class BrowseController(ApiClient api) : ConnectController(api)
     {
         var result = await Api.StartSessionAsync(request.HostUserId);
         return result.Success
-            ? Json(new { success = true, sessionId = result.Data!.SessionId, viewerToken = result.Data.ViewerMeetingToken, roomUrl = result.Data.RoomUrl })
+            ? Json(new { success = true, sessionId = result.Data!.SessionId, viewerToken = result.Data.ViewerMeetingToken, roomUrl = result.Data.RoomUrl, hostUserId = request.HostUserId })
             : Json(new { success = false, error = result.Error });
     }
 

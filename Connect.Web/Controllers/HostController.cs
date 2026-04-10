@@ -5,6 +5,20 @@ namespace Connect.Web.Controllers;
 
 public class HostController(ApiClient api) : ConnectController(api)
 {
+    /// <summary>Public host profile — viewable by any logged-in user.</summary>
+    public async Task<IActionResult> Profile(int id)
+    {
+        if (HttpContext.Session.GetString("jwt") is null)
+            return RedirectToAction("Login", "Auth");
+
+        var result = await Api.GetHostAsync(id);
+        if (!result.Success || result.Data is null)
+            return RedirectToAction("Index", "Browse");
+
+        ViewBag.Role = HttpContext.Session.GetString("role") ?? "";
+        return View(result.Data);
+    }
+
     public IActionResult Apply()
     {
         if (HttpContext.Session.GetString("jwt") is null)

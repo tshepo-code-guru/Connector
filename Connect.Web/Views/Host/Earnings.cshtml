@@ -81,14 +81,25 @@
     @if (Model?.RecentEarnings?.Any() == true)
     {
         <div class="card" style="padding:1.5rem;">
-            <h2 style="font-size:1rem;font-weight:600;margin-bottom:1rem;">Recent Sessions</h2>
+            <h2 style="font-size:1rem;font-weight:600;margin-bottom:1rem;">Recent Earnings</h2>
             @foreach (var e in Model.RecentEarnings)
             {
+                var isTip   = e.Source == "Tip";
+                var label   = isTip
+                    ? $"💰 Tip • {e.CreatedAt:dd MMM}"
+                    : $"📹 Session #{e.SessionId} • {e.CreatedAt:dd MMM}";
+                var paidBadge = e.IsPaid
+                    ? "<span style='font-size:0.7rem;color:#6b7280;margin-left:0.4rem;'>paid</span>"
+                    : "";
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid #2a2a2a;">
-                    <div style="font-size:0.875rem;color:#9ca3af;">Session #@e.SessionId • @e.CreatedAt.ToString("dd MMM")</div>
-                    <div>
+                    <div style="font-size:0.875rem;color:#9ca3af;">@Html.Raw(label)</div>
+                    <div style="display:flex;align-items:center;gap:0.25rem;">
                         <span style="font-weight:600;color:#fbbf24;">+@e.TokensEarned 🪙</span>
-                        <span style="font-size:0.75rem;color:#4b5563;margin-left:0.5rem;">(@e.EarningRulePct% share)</span>
+                        @if (!isTip)
+                        {
+                            <span style="font-size:0.75rem;color:#4b5563;margin-left:0.4rem;">(@e.EarningRulePct%)</span>
+                        }
+                        @Html.Raw(paidBadge)
                     </div>
                 </div>
             }

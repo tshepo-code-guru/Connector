@@ -19,6 +19,7 @@ public class User
     public DateTime CreatedAt { get; set; }
     public DateTime? LastLoginAt { get; set; }
     public DateTime? LastSeenAt { get; set; }   // updated by heartbeat — drives online/offline dot
+    public bool IsAnonymous { get; set; }       // viewer preference: appear as "Anonymous" to hosts
 
     public Site Site { get; set; } = null!;
     public UserProfile? Profile { get; set; }
@@ -32,4 +33,8 @@ public class User
     public ICollection<HostEarning> Earnings { get; set; } = [];
     public ICollection<HostBankAccount> BankAccounts { get; set; } = [];
     public ICollection<WithdrawalRequest> WithdrawalRequests { get; set; } = [];
+    public ICollection<UserFollow> Following { get; set; } = [];   // hosts this user follows
+    public ICollection<UserFollow> Followers { get; set; } = [];   // viewers following this user
+    public ICollection<Tip> TipsGiven    { get; set; } = [];
+    public ICollection<Tip> TipsReceived { get; set; } = [];
 }

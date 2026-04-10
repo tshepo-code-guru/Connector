@@ -1,0 +1,257 @@
+@model Connect.Web.Services.HostCardDto
+@{
+    ViewData["Title"] = Model?.DisplayName ?? "Host Profile";
+    var role     = ViewBag.Role as string ?? "";
+    var isViewer = role != "Host" && role != "Admin";
+    var photos   = Model?.Photos ?? [];
+    var hasPhotos = photos.Count > 0;
+}
+
+<div style="max-width:36rem;margin:0 auto;padding:1.5rem 1rem;">
+
+    <!-- Back link -->
+    <a href="/Browse" style="display:inline-flex;align-items:center;gap:0.4rem;color:#6b7280;font-size:0.875rem;text-decoration:none;margin-bottom:1.25rem;">
+        ← Back to Browse
+    </a>
+
+    <!-- Hero: profile photo + name -->
+    <div style="position:relative;margin-bottom:1.25rem;border-radius:1rem;overflow:hidden;background:#111;aspect-ratio:3/4;max-height:28rem;">
+        @if (hasPhotos)
+        {
+            <img id="hero-img" src="@photos[0]" alt="@Model?.DisplayName"
+                 style="width:100%;height:100%;object-fit:cover;" />
+            <!-- Photo nav dots -->
+            @if (photos.Count > 1)
+            {
+                <div style="position:absolute;bottom:4rem;left:50%;transform:translateX(-50%);display:flex;gap:0.4rem;">
+                    @for (int i = 0; i < photos.Count; i++)
+                    {
+                        <button onclick="showPhoto(@i)"
+                                id="dot-@i"
+                                style="width:0.5rem;height:0.5rem;border-radius:9999px;border:none;cursor:pointer;padding:0;background:@(i == 0 ? "#fff" : "rgba(255,255,255,0.4)");">
+                        </button>
+                    }
+                </div>
+                <!-- Tap left/right -->
+                <div onclick="prevPhoto()" style="position:absolute;left:0;top:0;width:35%;height:85%;cursor:pointer;z-index:2;"></div>
+                <div onclick="nextPhoto()" style="position:absolute;right:0;top:0;width:65%;height:85%;cursor:pointer;z-index:2;"></div>
+            }
+        }
+        else
+        {
+            <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:5rem;color:#374151;">
+                📷
+            </div>
+        }
+
+        <!-- Gradient overlay for text -->
+        <div style="position:absolute;bottom:0;left:0;right:0;background:linear-gradient(to top,rgba(0,0,0,0.85) 0%,transparent 100%);padding:1.25rem 1rem 1rem;">
+            <div style="display:flex;align-items:flex-end;justify-content:space-between;">
+                <div>
+                    <h1 style="font-size:1.5rem;font-weight:700;margin:0;">
+                        @Model?.DisplayName<span style="font-size:1.1rem;font-weight:400;color:#d1d5db;">, @Model?.Age</span>
+                    </h1>
+                    <div style="font-size:0.8125rem;margin-top:0.25rem;">
+                        @if (Model?.IsInSession == true)
+                        {
+                            <span>🔴 In a session</span>
+                        }
+                        else if (Model?.IsOnline == true)
+                        {
+                            <span>🟢 Available now</span>
+                        }
+                        else
+                        {
+                            <span style="color:#9ca3af;">⚫ Offline</span>
+                        }
+                    </div>
+                </div>
+                <span class="badge-token" style="font-size:0.8125rem;flex-shrink:0;">🪙 @Model?.TokenRatePerMinute/min</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="msg" style="display:none;padding:0.75rem;border-radius:0.5rem;font-size:0.875rem;margin-bottom:1rem;"></div>
+
+    <!-- Action buttons (viewers only) -->
+    @if (isViewer && Model is not null)
+    {
+        <div style="display:flex;gap:0.75rem;margin-bottom:1.25rem;">
+            <button id="follow-btn" onclick="toggleFollow()"
+                    style="flex:1;background:#1f2937;border:1px solid #374151;color:#f9fafb;border-radius:0.5rem;padding:0.65rem;font-size:0.9375rem;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:0.4rem;">
+                <span id="follow-icon">@(Model.IsFollowed ? "❤️" : "🤍")</span>
+                <span id="follow-label">@(Model.IsFollowed ? "Following" : "Follow")</span>
+                @if (Model.FollowerCount > 0)
+                {
+                    <span id="follower-count" style="color:#6b7280;font-size:0.8125rem;font-weight:400;">· @Model.FollowerCount</span>
+                }
+            </button>
+            <button id="connect-btn" onclick="connectToHost()"
+                    disabled="@(Model.IsInSession || !Model.IsOnline ? "disabled" : null)"
+                    style="flex:2;border:none;border-radius:0.5rem;padding:0.65rem;font-size:0.9375rem;font-weight:600;cursor:@(Model.IsInSession || !Model.IsOnline ? "not-allowed" : "pointer");background:@(Model.IsInSession || !Model.IsOnline ? "#374151" : "#e11d48");color:@(Model.IsInSession || !Model.IsOnline ? "#6b7280" : "#fff");">
+                @(Model.IsInSession ? "Busy" : !Model.IsOnline ? "Offline" : "Connect")
+            </button>
+        </div>
+
+        <!-- Tip button -->
+        <button onclick="openTipModal()"
+                style="width:100%;background:#065f46;color:#a7f3d0;border:none;border-radius:0.5rem;padding:0.6rem;font-size:0.875rem;font-weight:600;cursor:pointer;margin-bottom:1.25rem;">
+            💰 Send a Tip
+        </button>
+    }
+
+    <!-- Bio -->
+    @if (!string.IsNullOrWhiteSpace(Model?.Bio))
+    {
+        <div class="card" style="padding:1.25rem;margin-bottom:1rem;">
+            <h2 style="font-size:0.875rem;font-weight:600;color:#9ca3af;margin-bottom:0.5rem;text-transform:uppercase;letter-spacing:0.05em;">About</h2>
+            <p style="font-size:0.9375rem;color:#e5e7eb;line-height:1.6;">@Model.Bio</p>
+        </div>
+    }
+
+    <!-- Photo grid (all photos) -->
+    @if (photos.Count > 1)
+    {
+        <div class="card" style="padding:1.25rem;">
+            <h2 style="font-size:0.875rem;font-weight:600;color:#9ca3af;margin-bottom:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">Photos</h2>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.375rem;">
+                @for (int i = 0; i < photos.Count; i++)
+                {
+                    var idx = i; // capture for onclick
+                    <div onclick="showPhoto(@idx)" style="aspect-ratio:1;border-radius:0.375rem;overflow:hidden;cursor:pointer;">
+                        <img src="@photos[i]" style="width:100%;height:100%;object-fit:cover;" />
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+</div>
+
+<!-- Tip modal -->
+@if (isViewer && Model is not null)
+{
+    <div id="tip-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:600;align-items:flex-end;justify-content:center;">
+        <div style="background:#111;border-radius:1rem 1rem 0 0;padding:1.5rem;width:100%;max-width:36rem;box-sizing:border-box;">
+            <div style="font-size:1rem;font-weight:700;margin-bottom:1rem;">Tip @Model.DisplayName 💰</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.5rem;margin-bottom:1rem;">
+                @foreach (var amt in new[]{10,25,50,100})
+                {
+                    <button onclick="selectTip(@amt)" class="tip-btn"
+                            style="background:#1f2937;border:1px solid #374151;color:#f9fafb;border-radius:0.5rem;padding:0.5rem;font-size:0.875rem;cursor:pointer;font-weight:600;">
+                        🪙 @amt
+                    </button>
+                }
+            </div>
+            <input id="tip-custom" type="number" min="1" max="10000" placeholder="Custom amount"
+                   style="width:100%;background:#1f2937;border:1px solid #374151;border-radius:0.5rem;padding:0.5rem 0.75rem;color:#f9fafb;font-size:0.875rem;outline:none;box-sizing:border-box;margin-bottom:0.75rem;"
+                   oninput="selectTip(parseInt(this.value)||0)" />
+            <input id="tip-message" type="text" maxlength="200" placeholder="Add a message (optional)"
+                   style="width:100%;background:#1f2937;border:1px solid #374151;border-radius:0.5rem;padding:0.5rem 0.75rem;color:#f9fafb;font-size:0.875rem;outline:none;box-sizing:border-box;margin-bottom:1rem;" />
+            <div style="display:flex;gap:0.5rem;">
+                <button onclick="document.getElementById('tip-modal').style.display='none'"
+                        class="btn-ghost" style="flex:1;">Cancel</button>
+                <button id="tip-send-btn" onclick="sendTip()" class="btn-brand" style="flex:2;">Send Tip</button>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+    const HOST_ID     = @(Model?.UserId ?? 0);
+    const HOST_NAME   = '@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model?.DisplayName ?? ""))';
+    const PHOTOS      = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(photos));
+    let _photoIdx     = 0;
+    let _tipAmount    = 0;
+    let _isFollowed   = @(Model?.IsFollowed == true ? "true" : "false");
+    let _followerCount= @(Model?.FollowerCount ?? 0);
+
+    // ── Photo carousel ────────────────────────────────────────────────────────
+    function showPhoto(idx) {
+        if (idx < 0 || idx >= PHOTOS.length) return;
+        _photoIdx = idx;
+        document.getElementById('hero-img').src = PHOTOS[idx];
+        document.querySelectorAll('[id^="dot-"]').forEach((d, i) => {
+            d.style.background = i === idx ? '#fff' : 'rgba(255,255,255,0.4)';
+        });
+    }
+    function nextPhoto() { showPhoto((_photoIdx + 1) % PHOTOS.length); }
+    function prevPhoto() { showPhoto((_photoIdx - 1 + PHOTOS.length) % PHOTOS.length); }
+
+    // ── Follow / unfollow ─────────────────────────────────────────────────────
+    async function toggleFollow() {
+        const method = _isFollowed ? 'DELETE' : 'POST';
+        const action = _isFollowed ? 'Unfollow' : 'Follow';
+        const r = await fetch(`/Follows/${action}?hostId=${HOST_ID}`, { method });
+        if (r.ok) {
+            _isFollowed     = !_isFollowed;
+            _followerCount += _isFollowed ? 1 : -1;
+            document.getElementById('follow-icon').textContent  = _isFollowed ? '❤️' : '🤍';
+            document.getElementById('follow-label').textContent = _isFollowed ? 'Following' : 'Follow';
+            const countEl = document.getElementById('follower-count');
+            if (countEl) countEl.textContent = _followerCount > 0 ? `· ${_followerCount}` : '';
+        }
+    }
+
+    // ── Connect ───────────────────────────────────────────────────────────────
+    async function connectToHost() {
+        const btn = document.getElementById('connect-btn');
+        if (btn.disabled) return;
+        btn.disabled = true; btn.textContent = 'Connecting…';
+        const res = await postJson('/Browse/StartSession', { hostUserId: HOST_ID });
+        if (res.success) {
+            window.location.href = `/Room?sessionId=${res.sessionId}&token=${encodeURIComponent(res.viewerToken)}&roomUrl=${encodeURIComponent(res.roomUrl)}&hostUserId=${HOST_ID}`;
+        } else {
+            showMsg(res.error || 'Could not start session.', false);
+            btn.disabled = false;
+            btn.textContent = 'Connect';
+        }
+    }
+
+    // ── Tip ───────────────────────────────────────────────────────────────────
+    function openTipModal() {
+        _tipAmount = 0;
+        document.getElementById('tip-custom').value  = '';
+        document.getElementById('tip-message').value = '';
+        document.querySelectorAll('.tip-btn').forEach(b => b.style.borderColor = '#374151');
+        document.getElementById('tip-modal').style.display = 'flex';
+    }
+    function selectTip(amt) {
+        _tipAmount = amt;
+        document.querySelectorAll('.tip-btn').forEach(b => {
+            const n = parseInt(b.textContent.replace('🪙','').trim());
+            b.style.borderColor = n === amt ? '#e11d48' : '#374151';
+        });
+    }
+    async function sendTip() {
+        if (_tipAmount <= 0) { alert('Select a tip amount.'); return; }
+        const msg = document.getElementById('tip-message').value.trim() || null;
+        const btn = document.getElementById('tip-send-btn');
+        btn.disabled = true; btn.textContent = 'Sending…';
+        const r = await fetch('/Tips/Send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hostUserId: HOST_ID, tokensAmount: _tipAmount, sessionId: null, message: msg })
+        });
+        const data = await r.json();
+        btn.disabled = false; btn.textContent = 'Send Tip';
+        document.getElementById('tip-modal').style.display = 'none';
+        if (r.ok) {
+            showMsg(`Tip sent! 🪙 ${_tipAmount} tokens. New balance: ${data.newBalance}`, true);
+        } else {
+            showMsg(data.error || 'Failed to send tip.', false);
+        }
+    }
+
+    function showMsg(text, ok) {
+        const el = document.getElementById('msg');
+        el.textContent = text;
+        el.style.background = ok ? '#14532d' : '#450a0a';
+        el.style.color = ok ? '#86efac' : '#fca5a5';
+        el.style.border = `1px solid ${ok ? '#166534' : '#7f1d1d'}`;
+        el.style.display = 'block';
+        setTimeout(() => el.style.display = 'none', 4000);
+    }
+</script>
+}

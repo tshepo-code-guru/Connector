@@ -44,7 +44,7 @@ public class ApiClient
         => PostAsync("/api/onboarding/complete", request);
 
     public Task<ApiResponse> UploadPhotoAsync(Stream stream, string contentType, bool isProfilePhoto)
-        => UploadFileAsync($"/api/onboarding/photos?isProfilePhoto={isProfilePhoto}", stream, contentType, "photo");
+        => UploadFileAsync($"/api/onboarding/photos?isProfilePhoto={isProfilePhoto}", stream, contentType, "file");
 
     public Task<ApiResponse> DeletePhotoAsync(int photoId)
         => DeleteAsync($"/api/onboarding/photos/{photoId}");
@@ -69,10 +69,19 @@ public class ApiClient
     public Task<ApiResponse> HeartbeatAsync()
         => PostAsync("/api/profile/heartbeat", null);
 
+    public Task<ApiResponse> UpdateDisplayNameAsync(string displayName)
+        => PostAsync("/api/profile/display-name", new { displayName }, HttpMethod.Put);
+
+    public Task<ApiResponse> SetAnonymousAsync(bool isAnonymous)
+        => PostAsync("/api/profile/anonymous", isAnonymous, HttpMethod.Put);
+
     // ── Browse ────────────────────────────────────────────────────────────────
 
     public Task<ApiResponse<List<HostCardDto>>> GetHostsAsync()
         => GetAsync<List<HostCardDto>>("/api/browse/hosts");
+
+    public Task<ApiResponse<HostCardDto>> GetHostAsync(int hostId)
+        => GetAsync<HostCardDto>($"/api/browse/hosts/{hostId}");
 
     // ── Sessions ──────────────────────────────────────────────────────────────
 
@@ -95,6 +104,22 @@ public class ApiClient
 
     public Task<ApiResponse<List<PhotoDto>>> GetPhotosAsync()
         => GetAsync<List<PhotoDto>>("/api/profile/photos");
+
+    // ── Follows ───────────────────────────────────────────────────────────────
+
+    public Task<ApiResponse<List<int>>> GetFollowsAsync()
+        => GetAsync<List<int>>("/api/follows");
+
+    public Task<ApiResponse> FollowHostAsync(int hostId)
+        => PostAsync($"/api/follows/{hostId}", null);
+
+    public Task<ApiResponse> UnfollowHostAsync(int hostId)
+        => DeleteAsync($"/api/follows/{hostId}");
+
+    // ── Tips ──────────────────────────────────────────────────────────────────
+
+    public Task<ApiResponse<TipResult>> SendTipAsync(int hostUserId, int tokensAmount, int? sessionId, string? message)
+        => PostAsync<TipResult>("/api/tips", new { hostUserId, tokensAmount, sessionId, message });
 
     // ── Host earnings ─────────────────────────────────────────────────────────
 
@@ -216,6 +241,22 @@ public class ApiClient
         }
     }
 
+    private async Task<ApiResponse> PostAsync(string path, object? body, HttpMethod method)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(method, path);
+            AttachToken(req);
+            if (body is not null) req.Content = Serialize(body);
+            var response = await _http.SendAsync(req);
+            return await ParseBaseAsync(response);
+        }
+        catch (Exception ex)
+        {
+            return new ApiResponse { Success = false, Error = $"API unreachable: {ex.Message}" };
+        }
+    }
+
     private async Task<ApiResponse> DeleteAsync(string path)
     {
         try
@@ -321,14 +362,15 @@ public record AuthResult(
 public record TokenPackageDto(int TokenPackageId, string Name, int TokenAmount, decimal PriceZAR);
 public record PurchaseResult(string PayFastUrl, Dictionary<string, string> FormFields, int TokenPurchaseId);
 public record WalletDto(int Balance);
-public record HostCardDto(int UserId, string DisplayName, string? Bio, int TokenRatePerMinute, string? ProfilePhotoUrl, bool IsOnline = false, bool IsInSession = false);
+public record HostCardDto(int UserId, string DisplayName, int Age, string? Bio, int TokenRatePerMinute, string? ProfilePhotoUrl, List<string> Photos, int FollowerCount = 0, bool IsFollowed = false, bool IsOnline = false, bool IsInSession = false);
+public record TipResult(string Message, int NewBalance, int HostTokensEarned);
 public record ShuffleResult(bool Shuffled, int? SessionId, string? RoomUrl, string? ViewerToken);
 public record SessionResult(int SessionId, string RoomUrl, string ViewerMeetingToken, string HostMeetingToken, int TokenRatePerMinute, int ViewerBalance);
 public record SessionDto(int SessionId, int ViewerUserId, int HostUserId, string HostDisplayName, int TokenRatePerMinute, int TokensSpent, string Status, DateTime StartedAt, string? RoomUrl, string? MeetingToken, bool IsHost);
-public record ProfileDto(int UserId, string DisplayName, string Email, string Role, string? Bio, int TokenRatePerMinute, bool IsHostApproved);
+public record ProfileDto(int UserId, string DisplayName, string Email, bool IsAnonymous, string Role, string? Bio, int TokenRatePerMinute, bool IsHostApproved);
 public record PhotoDto(int UserPhotoId, string ImageUrl, bool IsProfilePhoto, bool IsApproved, byte SortOrder);
 public record EarningsSummaryDto(int TotalTokensEarned, int UnpaidTokens, int PaidTokens, List<EarningDto> RecentEarnings);
-public record EarningDto(int HostEarningId, int SessionId, int TokensEarned, decimal EarningRulePct, bool IsPaid, DateTime CreatedAt);
+public record EarningDto(int HostEarningId, int? SessionId, int TokensEarned, decimal EarningRulePct, bool IsPaid, DateTime CreatedAt, string Source = "Session");
 public record WithdrawalDto(int WithdrawalRequestId, decimal AmountZAR, string Status, string BankName, string AccountHolder, DateTime CreatedAt, DateTime? PaidAt);
 public record PendingPhotoDto(int UserPhotoId, int UserId, string UserDisplayName, string ImageUrl, bool IsProfilePhoto, DateTime UploadedAt);
 public record PendingHostDto(int UserId, string DisplayName, string Email, string CountryCode, string? Bio, int TokenRatePerMinute, string? IdDocumentUrl, DateTime AppliedAt);

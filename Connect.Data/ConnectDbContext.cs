@@ -21,6 +21,8 @@ public class ConnectDbContext(DbContextOptions<ConnectDbContext> options) : DbCo
     public DbSet<HostBankAccount> HostBankAccounts => Set<HostBankAccount>();
     public DbSet<WithdrawalRequest> WithdrawalRequests => Set<WithdrawalRequest>();
     public DbSet<SessionRecording> SessionRecordings => Set<SessionRecording>();
+    public DbSet<UserFollow> UserFollows => Set<UserFollow>();
+    public DbSet<Tip> Tips => Set<Tip>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

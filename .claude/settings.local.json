@@ -27,7 +27,11 @@
       "Bash(sqlcmd -S localhost -d ConnectDb -E -Q \"SELECT TOP 1 UserId FROM Users WHERE Role = 1;\")",
       "Bash(sqlcmd -S localhost -d ConnectDb -E -Q ':*)",
       "Bash(sqlcmd -S localhost -d ConnectDb -E -Q \"DELETE FROM PlatformEarningRules WHERE PlatformEarningRuleId = 3;\")",
-      "Bash(Test-Path \"C:\\\\Users\\\\User\\\\Projects\\\\Web\\\\Connector\\\\Connect.Api\\\\appsettings.Development.json\")"
+      "Bash(Test-Path \"C:\\\\Users\\\\User\\\\Projects\\\\Web\\\\Connector\\\\Connect.Api\\\\appsettings.Development.json\")",
+      "Bash(sqlcmd -S '\\(localdb\\)\\\\mssqllocaldb' -d ConnectDb -Q ':*)",
+      "Bash(sqlcmd -S \"\\(localdb\\)\\\\ProjectsV13\" -d ConnectDb -Q \"SELECT name FROM sys.databases WHERE name='ConnectDb'\")",
+      "Bash(sqlcmd -S \".\\\\SQLEXPRESS\" -d ConnectDb -Q \"SELECT name FROM sys.databases WHERE name='ConnectDb'\")",
+      "Bash(sqlcmd -S . -d ConnectDb -Q ':*)"
     ]
   }
 }

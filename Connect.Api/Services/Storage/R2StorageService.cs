@@ -33,11 +33,12 @@ public class R2StorageService : IStorageService
     {
         var request = new PutObjectRequest
         {
-            BucketName  = _bucket,
-            Key         = key,
-            InputStream = stream,
-            ContentType = contentType,
-            AutoCloseStream = false
+            BucketName       = _bucket,
+            Key              = key,
+            InputStream      = stream,
+            ContentType      = contentType,
+            AutoCloseStream  = false,
+            UseChunkEncoding = false   // R2 doesn't support STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER
         };
 
         await _s3.PutObjectAsync(request, ct);

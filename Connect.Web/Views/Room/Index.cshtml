@@ -1,9 +1,10 @@
 @{
     ViewData["Title"] = "Live Session";
     ViewData["HideNav"] = true;
-    var sessionId = (int)ViewBag.SessionId;
-    var token     = ViewBag.Token   as string ?? "";
-    var roomUrl   = ViewBag.RoomUrl as string ?? "";
+    var sessionId  = (int)ViewBag.SessionId;
+    var token      = ViewBag.Token      as string ?? "";
+    var roomUrl    = ViewBag.RoomUrl    as string ?? "";
+    var hostUserId = (int)ViewBag.HostUserId;  // 0 = host view (no tip button)
 }
 
 <div style="height:100vh;display:flex;flex-direction:column;background:#000;overflow:hidden;">
@@ -23,6 +24,12 @@
             <button id="shuffle-btn" onclick="shuffleSession()" style="background:#1d4ed8;color:#fff;border:none;border-radius:0.5rem;padding:0.4rem 0.75rem;font-size:0.875rem;font-weight:600;cursor:pointer;" title="Shuffle to a random host">
                 🔀
             </button>
+            @if (hostUserId > 0)
+            {
+                <button onclick="openTipModal()" style="background:#065f46;color:#a7f3d0;border:none;border-radius:0.5rem;padding:0.4rem 0.75rem;font-size:0.875rem;font-weight:600;cursor:pointer;" title="Send a tip">
+                    💰 Tip
+                </button>
+            }
             <button onclick="endSession()" style="background:#991b1b;color:#fff;border:none;border-radius:0.5rem;padding:0.4rem 0.875rem;font-size:0.875rem;font-weight:600;cursor:pointer;">
                 End
             </button>
@@ -79,6 +86,36 @@
     </div>
 </div>
 
+@if (hostUserId > 0)
+{
+    <!-- Tip modal -->
+    <div id="tip-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:600;align-items:flex-end;justify-content:center;">
+        <div style="background:#111;border-radius:1rem 1rem 0 0;padding:1.5rem;width:100%;max-width:30rem;box-sizing:border-box;">
+            <div style="font-size:1rem;font-weight:700;margin-bottom:1rem;">Send a Tip 💰</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.5rem;margin-bottom:1rem;">
+                @foreach (var amt in new[]{10,25,50,100})
+                {
+                    <button onclick="selectRoomTip(@amt)" class="room-tip-btn"
+                            style="background:#1f2937;border:1px solid #374151;color:#f9fafb;border-radius:0.5rem;padding:0.5rem;font-size:0.875rem;cursor:pointer;font-weight:600;">
+                        🪙 @amt
+                    </button>
+                }
+            </div>
+            <input id="room-tip-custom" type="number" min="1" max="10000" placeholder="Custom amount"
+                   style="width:100%;background:#1f2937;border:1px solid #374151;border-radius:0.5rem;padding:0.5rem 0.75rem;color:#f9fafb;font-size:0.875rem;outline:none;box-sizing:border-box;margin-bottom:0.75rem;"
+                   oninput="selectRoomTip(parseInt(this.value)||0)" />
+            <input id="room-tip-message" type="text" maxlength="200" placeholder="Add a message (optional)"
+                   style="width:100%;background:#1f2937;border:1px solid #374151;border-radius:0.5rem;padding:0.5rem 0.75rem;color:#f9fafb;font-size:0.875rem;outline:none;box-sizing:border-box;margin-bottom:1rem;" />
+            <div style="display:flex;gap:0.5rem;">
+                <button onclick="document.getElementById('tip-modal').style.display='none'"
+                        style="flex:1;background:#1f2937;color:#d1d5db;border:1px solid #374151;border-radius:0.5rem;padding:0.6rem;font-size:0.875rem;cursor:pointer;">Cancel</button>
+                <button id="room-tip-send-btn" onclick="sendRoomTip()"
+                        style="flex:2;background:#e11d48;color:#fff;border:none;border-radius:0.5rem;padding:0.6rem;font-size:0.875rem;font-weight:600;cursor:pointer;">Send Tip</button>
+            </div>
+        </div>
+    </div>
+}
+
 <style>
     @@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
     @@keyframes spin  { to{transform:rotate(360deg)} }
@@ -109,6 +146,9 @@
         const SESSION_ID    = @sessionId;
         const MEETING_TOKEN = '@Html.Raw(token)';
         const ROOM_URL      = '@Html.Raw(roomUrl)';
+        const HOST_USER_ID  = @hostUserId;
+
+        let _roomTipAmount = 0;
 
         let callFrame, timerInterval, startTime;
         let myName      = '';    // filled from joined-meeting event
@@ -283,6 +323,44 @@
                     if (d.balance === 0) endSession();
                 }
             } catch {}
+        }
+
+        // ── Tip modal ─────────────────────────────────────────────────────────
+        function openTipModal() {
+            _roomTipAmount = 0;
+            document.getElementById('room-tip-custom').value  = '';
+            document.getElementById('room-tip-message').value = '';
+            document.querySelectorAll('.room-tip-btn').forEach(b => b.style.borderColor = '#374151');
+            document.getElementById('tip-modal').style.display = 'flex';
+        }
+
+        function selectRoomTip(amt) {
+            _roomTipAmount = amt;
+            document.querySelectorAll('.room-tip-btn').forEach(b => {
+                const btnAmt = parseInt(b.textContent.replace('🪙','').trim());
+                b.style.borderColor = btnAmt === amt ? '#e11d48' : '#374151';
+            });
+        }
+
+        async function sendRoomTip() {
+            if (_roomTipAmount <= 0) { alert('Select a tip amount.'); return; }
+            const message = document.getElementById('room-tip-message').value.trim() || null;
+            const btn = document.getElementById('room-tip-send-btn');
+            btn.disabled = true; btn.textContent = 'Sending…';
+            const res = await postJson('/Tips/Send', {
+                hostUserId: HOST_USER_ID,
+                tokensAmount: _roomTipAmount,
+                sessionId: SESSION_ID,
+                message
+            });
+            btn.disabled = false; btn.textContent = 'Send Tip';
+            document.getElementById('tip-modal').style.display = 'none';
+            if (res.newBalance !== undefined) {
+                document.getElementById('token-display').textContent = `🪙 ${res.newBalance}`;
+                if (res.newBalance === 0) endSession();
+            } else {
+                alert(res.error || 'Failed to send tip.');
+            }
         }
 
         initRoom();

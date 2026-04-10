@@ -9,14 +9,15 @@ public class RoomController(ApiClient api) : ConnectController(api)
     /// Renders the video room.
     /// Works for both viewer (token from StartSession) and host (token from ActiveSession poll).
     /// </summary>
-    public IActionResult Index(int sessionId, string token, string roomUrl)
+    public IActionResult Index(int sessionId, string token, string roomUrl, int hostUserId = 0)
     {
         if (HttpContext.Session.GetString("jwt") is null)
             return RedirectToAction("Login", "Auth");
 
-        ViewBag.SessionId = sessionId;
-        ViewBag.Token     = token;
-        ViewBag.RoomUrl   = roomUrl;
+        ViewBag.SessionId  = sessionId;
+        ViewBag.Token      = token;
+        ViewBag.RoomUrl    = roomUrl;
+        ViewBag.HostUserId = hostUserId;   // 0 for hosts joining their own session
         return View();
     }
 

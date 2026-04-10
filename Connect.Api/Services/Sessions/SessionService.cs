@@ -79,7 +79,8 @@ public class SessionService(ConnectDbContext db, IVideoService videoService) : I
             // when needed (DeleteRoom, CreateMeetingToken). This avoids a separate lookup.
             session.VideoRoomId = roomUrl;
 
-            viewerToken = await videoService.CreateMeetingTokenAsync(roomName, viewerUserId,      viewer.DisplayName, isHost: false, ct);
+            var viewerName = viewer.IsAnonymous ? "Anonymous" : viewer.DisplayName;
+        viewerToken = await videoService.CreateMeetingTokenAsync(roomName, viewerUserId,      viewerName, isHost: false, ct);
             hostToken   = await videoService.CreateMeetingTokenAsync(roomName, request.HostUserId, host.DisplayName,   isHost: true,  ct);
         }
         catch
@@ -169,8 +170,9 @@ public class SessionService(ConnectDbContext db, IVideoService videoService) : I
             .Select(s => new
             {
                 s.SessionId, s.ViewerUserId, s.HostUserId,
-                HostDisplayName   = s.Host.DisplayName,
-                ViewerDisplayName = s.Viewer.DisplayName,
+                HostDisplayName      = s.Host.DisplayName,
+                ViewerDisplayName   = s.Viewer.DisplayName,
+                ViewerIsAnonymous   = s.Viewer.IsAnonymous,
                 s.TokenRatePerMinute, s.TokensSpent,
                 s.Status, s.StartedAt, s.EndedAt,
                 s.VideoRoomId   // stored as full URL
@@ -199,7 +201,9 @@ public class SessionService(ConnectDbContext db, IVideoService videoService) : I
         string? meetingToken = null;
         try
         {
-            var displayName = isHost ? row.HostDisplayName : row.ViewerDisplayName;
+            var displayName = isHost
+            ? row.HostDisplayName
+            : (row.ViewerIsAnonymous ? "Anonymous" : row.ViewerDisplayName);
             meetingToken = await videoService.CreateMeetingTokenAsync(roomName, userId, displayName, isHost, ct);
         }
         catch (Exception ex)

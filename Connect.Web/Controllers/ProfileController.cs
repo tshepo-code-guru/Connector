@@ -17,6 +17,20 @@ public class ProfileController(ApiClient api) : ConnectController(api)
     }
 
     [HttpPost]
+    public async Task<IActionResult> UpdateDisplayName([FromBody] string displayName)
+    {
+        var result = await Api.UpdateDisplayNameAsync(displayName);
+        return result.Success ? Ok() : BadRequest(new { error = result.Error });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> SetAnonymous([FromBody] bool isAnonymous)
+    {
+        var result = await Api.SetAnonymousAsync(isAnonymous);
+        return result.Success ? Ok() : BadRequest(new { error = result.Error });
+    }
+
+    [HttpPost]
     public async Task<IActionResult> UploadPhoto(IFormFile file, bool isProfilePhoto = false)
     {
         if (file is null) return BadRequest();

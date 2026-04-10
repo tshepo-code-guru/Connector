@@ -38,6 +38,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         // Force the classic JwtSecurityTokenHandler — JsonWebTokenHandler
         // (new default in .NET 8+) can fail on tokens the old handler generates fine.
         o.UseSecurityTokenValidators = true;
+
+        // Keep JWT claim names as-is (don't remap "role" → ClaimTypes.Role URL,
+        // "sub" → ClaimTypes.NameIdentifier URL, etc.).
+        // Our policy uses RequireClaim("role", "Admin") and controllers fall back
+        // to FindFirstValue("sub") — both work correctly with raw claim names.
+        o.MapInboundClaims = false;
+
         o.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer           = true,

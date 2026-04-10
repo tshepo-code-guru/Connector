@@ -84,6 +84,37 @@
         }
     </div>
 
+    <!-- Settings card -->
+    <div class="card" style="padding:1.5rem;margin-bottom:1rem;">
+        <h2 style="font-size:1rem;font-weight:600;margin-bottom:1rem;">Settings</h2>
+
+        <!-- Display name -->
+        <div style="margin-bottom:1.25rem;">
+            <label style="font-size:0.875rem;color:#9ca3af;display:block;margin-bottom:0.4rem;">Display name</label>
+            <div style="display:flex;gap:0.5rem;">
+                <input id="display-name-input" type="text" value="@Model?.DisplayName" maxlength="50"
+                       style="flex:1;background:#1f2937;border:1px solid #374151;border-radius:0.5rem;padding:0.5rem 0.75rem;color:#f9fafb;font-size:0.875rem;outline:none;" />
+                <button onclick="saveDisplayName()" class="btn-ghost" style="font-size:0.875rem;white-space:nowrap;">Save</button>
+            </div>
+        </div>
+
+        @if (Model?.Role == "Viewer")
+        {
+            <!-- Anonymity toggle -->
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div>
+                    <div style="font-size:0.875rem;font-weight:500;">Browse anonymously</div>
+                    <div style="font-size:0.75rem;color:#6b7280;margin-top:0.15rem;">Hosts will see you as "Anonymous" during sessions</div>
+                </div>
+                <button id="anon-toggle" onclick="toggleAnonymous()"
+                        data-anon="@(Model?.IsAnonymous == true ? "true" : "false")"
+                        style="width:3rem;height:1.5rem;border-radius:9999px;border:none;cursor:pointer;transition:background 0.2s;background:@(Model?.IsAnonymous == true ? "#e11d48" : "#374151");">
+                    <span id="anon-knob" style="display:block;width:1.25rem;height:1.25rem;border-radius:9999px;background:#fff;transition:transform 0.2s;transform:@(Model?.IsAnonymous == true ? "translateX(1.375rem)" : "translateX(0.125rem)");"></span>
+                </button>
+            </div>
+        }
+    </div>
+
     <!-- ID document (hosts only) -->
     @if (Model?.Role == "Host" && !Model.IsHostApproved)
     {
@@ -127,6 +158,37 @@
             form.append('file', file);
             const r = await fetch('/Onboarding/UploadId', { method:'POST', body:form });
             r.ok ? showMsg('ID document submitted.', true) : showMsg('Upload failed.', false);
+        }
+
+        async function saveDisplayName() {
+            const val = document.getElementById('display-name-input').value.trim();
+            if (!val) return;
+            const r = await fetch('/Profile/UpdateDisplayName', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(val)
+            });
+            r.ok ? showMsg('Display name updated.', true) : showMsg('Failed to update display name.', false);
+        }
+
+        async function toggleAnonymous() {
+            const btn  = document.getElementById('anon-toggle');
+            const knob = document.getElementById('anon-knob');
+            const current = btn.dataset.anon === 'true';
+            const next    = !current;
+            const r = await fetch('/Profile/SetAnonymous', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(next)
+            });
+            if (r.ok) {
+                btn.dataset.anon       = next ? 'true' : 'false';
+                btn.style.background   = next ? '#e11d48' : '#374151';
+                knob.style.transform   = next ? 'translateX(1.375rem)' : 'translateX(0.125rem)';
+                showMsg(next ? 'You will appear as Anonymous to hosts.' : 'Your name will be visible to hosts.', true);
+            } else {
+                showMsg('Failed to update setting.', false);
+            }
         }
 
         async function deletePhoto(id) {

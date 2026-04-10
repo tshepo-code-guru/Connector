@@ -29,6 +29,7 @@ public class ProfileController(ConnectDbContext db) : ControllerBase
             user.UserId,
             user.DisplayName,
             user.Email,
+            user.IsAnonymous,
             Role = user.Role.ToString(),
             Bio  = user.Profile?.Bio,
             TokenRatePerMinute = user.Profile?.TokenRatePerMinute ?? 0,
@@ -66,6 +67,39 @@ public class ProfileController(ConnectDbContext db) : ControllerBase
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.LastSeenAt, DateTime.UtcNow), ct);
 
         return Ok();
+    }
+
+    public record UpdateDisplayNameRequest(string DisplayName);
+
+    [HttpPut("display-name")]
+    public async Task<IActionResult> UpdateDisplayName(
+        [FromBody] UpdateDisplayNameRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var name = request.DisplayName?.Trim();
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 50)
+            return BadRequest(new { error = "Display name must be between 1 and 50 characters." });
+
+        await db.Users
+            .Where(u => u.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.DisplayName, name), ct);
+
+        return Ok(new { displayName = name });
+    }
+
+    [HttpPut("anonymous")]
+    public async Task<IActionResult> SetAnonymous([FromBody] bool isAnonymous, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+
+        await db.Users
+            .Where(u => u.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsAnonymous, isAnonymous), ct);
+
+        return Ok(new { isAnonymous });
     }
 
     [HttpGet("wallet")]
