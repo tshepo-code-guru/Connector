@@ -32,3 +32,6 @@ logs/
 
 # Published output
 publish/
+
+# Claude Code local settings (machine-specific, not for source control)
+.claude/
